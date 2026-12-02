@@ -114,23 +114,23 @@ function WordEdit() {
 }
 function WriteEdit() {
   const d = useData(); const [t, setT] = useState(''); const [g, setG] = useState(''); const [ko, setKo] = useState(''); const [en, setEn] = useState(''); const [pick, setPick] = useState<string[]>([])
-  const mk = (txt: string, dir: 'ko2en' | 'en2ko'): Prompt[] => lines(txt).map((l) => { const [a, b] = l.split('|').map((z) => z.trim()); return { id: uid(), dir, text: a, models: (b ?? '').split(';').map((z) => z.trim()).filter(Boolean) } })
+  const mk = (txt: string, dir: 'ko2en' | 'en2ko'): Prompt[] => lines(txt).map((l) => { const i = l.search(/[=|]/); const a = (i < 0 ? l : l.slice(0, i)).trim(); const b = i < 0 ? '' : l.slice(i + 1).trim(); return { id: uid(), dir, text: a, models: b.split(';').map((z) => z.trim()).filter(Boolean) } })
   const all = () => [...mk(ko, 'ko2en'), ...mk(en, 'en2ko')]
   return <div>{d.wsets.map((s: WSet) => <div key={s.id} className="row" style={{ cursor: 'default' }}><span>{s.title} <span className="mute">한→영 {s.prompts.filter((p) => p.dir === 'ko2en').length} · 영→한 {s.prompts.filter((p) => p.dir === 'en2ko').length}</span></span><Btn sm onClick={() => confirm('삭제할까요?') && update((y) => { y.wsets = y.wsets.filter((z) => z.id !== s.id) })}>삭제</Btn></div>)}
     <div className="card"><b>새 영작 세트 (평가용)</b><input className="inp" style={{ margin: '8px 0' }} placeholder="제목" value={t} onChange={(e) => setT(e.target.value)} /><input className="inp" placeholder="연습 문법 (예: 현재완료)" value={g} onChange={(e) => setG(e.target.value)} />
       <div style={{ marginTop: 10 }}><b>한국어 → 영어 (학생이 영어로 씁니다)</b></div>
-      <textarea className="inp" rows={4} placeholder={'한 줄에 한 문장: 한국어 문장 | 모범 답안 (여러 개는 ; 로 구분)\n나는 책을 읽는다. | I read a book.'} value={ko} onChange={(e) => setKo(e.target.value)} />
+      <textarea className="inp" rows={4} placeholder={'한 줄에 한 문장: 한국어 문장 = 모범 답안 (여러 개는 ; 로 구분)\n나는 책을 읽는다. = I read a book.'} value={ko} onChange={(e) => setKo(e.target.value)} />
       <div style={{ marginTop: 10 }}><b>영어 → 한국어 (학생이 한국어로 씁니다)</b></div>
-      <textarea className="inp" rows={4} placeholder={'한 줄에 한 문장: 영어 문장 | 모범 답안\nShe reads a book. | 그녀는 책을 읽는다.'} value={en} onChange={(e) => setEn(e.target.value)} />
+      <textarea className="inp" rows={4} placeholder={'한 줄에 한 문장: 영어 문장 = 모범 답안\nShe reads a book. = 그녀는 책을 읽는다.'} value={en} onChange={(e) => setEn(e.target.value)} />
       <StudentPicker value={pick} onChange={setPick} />
       <Btn pr style={{ marginTop: 8 }} disabled={!t.trim() || !all().length} onClick={() => { const id = uid(); update((y) => { y.wsets.push({ id, title: t.trim(), grammar: g.trim(), prompts: all() }) }); assign(pick, 'wsetIds', id); setT(''); setG(''); setKo(''); setEn(''); setPick([]) }}>추가 (한→영 {mk(ko, 'ko2en').length} · 영→한 {mk(en, 'en2ko').length}{pick.length ? ` · ${pick.length}명 배정` : ''})</Btn></div></div>
 }
 function ReadEdit() {
   const d = useData(); const [t, setT] = useState(''); const [tx, setTx] = useState(''); const [q, setQ] = useState('')
-  const parse = () => lines(q).map((l) => { const [a, b, c] = l.split('|').map((z) => z.trim()); const ch = (b ?? '').split(';').map((z) => z.trim()).filter(Boolean); return { q: a, choices: ch, answer: Math.max(0, (parseInt(c) || 1) - 1) } }).filter((z) => z.q && z.choices.length > 1)
+  const parse = () => lines(q).map((l) => { const [a, b, c] = l.split(/[=|]/).map((z) => z.trim()); const ch = (b ?? '').split(';').map((z) => z.trim()).filter(Boolean); return { q: a, choices: ch, answer: Math.max(0, (parseInt(c) || 1) - 1) } }).filter((z) => z.q && z.choices.length > 1)
   return <div>{d.passages.map((p: Passage) => <div key={p.id} className="row" style={{ cursor: 'default' }}><span>{p.title} <span className="mute">{p.questions.length}문제</span></span><Btn sm onClick={() => confirm('삭제할까요?') && update((y) => { y.passages = y.passages.filter((z) => z.id !== p.id) })}>삭제</Btn></div>)}
     <div className="card"><b>새 지문</b><input className="inp" style={{ margin: '8px 0' }} placeholder="제목" value={t} onChange={(e) => setT(e.target.value)} /><textarea className="inp" rows={5} placeholder="지문" value={tx} onChange={(e) => setTx(e.target.value)} />
-      <textarea className="inp" style={{ marginTop: 8 }} rows={4} placeholder={'한 줄에 한 문제: 질문 | 보기1;보기2;보기3;보기4 | 정답번호\nWhat is the topic? | Sleep;Sports;Food;Music | 1'} value={q} onChange={(e) => setQ(e.target.value)} />
+      <textarea className="inp" style={{ marginTop: 8 }} rows={4} placeholder={'한 줄에 한 문제: 질문 = 보기1;보기2;보기3;보기4 = 정답번호\nWhat is the topic? = Sleep;Sports;Food;Music = 1'} value={q} onChange={(e) => setQ(e.target.value)} />
       <Btn pr style={{ marginTop: 8 }} disabled={!t.trim() || !tx.trim()} onClick={() => { update((y) => { y.passages.push({ id: uid(), title: t.trim(), text: tx.trim(), questions: parse() }) }); setT(''); setTx(''); setQ('') }}>추가 ({parse().length}문제)</Btn></div></div>
 }
 
