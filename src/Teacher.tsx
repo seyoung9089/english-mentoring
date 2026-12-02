@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { update, useData, getData, uid, api, load, type Passage, type Prompt, type Student, type WSet } from './store'
 import { DAY, dayKey, fmt, parseWords } from './logic'
-import { Btn, Empty } from './ui'
+import { Back, Btn, Empty } from './ui'
 
 const nameOf = (d: ReturnType<typeof useData>, id?: string) => d.students.find((s) => s.id === id)?.name ?? '(삭제된 학생)'
 const allActs = (d: ReturnType<typeof useData>, sid = '') => Object.entries(d.allProg).filter(([id]) => !sid || id === sid).flatMap(([id, p]) => (p.acts ?? []).map((x) => ({ ...x, sid: id }))).sort((x, y) => x.at - y.at)
@@ -24,18 +24,44 @@ export function Dashboard() {
   </div>
 }
 
+
+export function StudentDetail({ id, back }: { id: string; back: () => void }) {
+  const d = useData(); const st = d.students.find((s) => s.id === id); const pr = d.allProg[id]
+  const tests = [...(pr?.tests ?? [])].reverse(); const reads = [...(pr?.reads ?? [])].reverse(); const cards = pr?.cards ?? []
+  const subs = d.subs.filter((s) => s.studentId === id)
+  const acts = allActs(d, id).slice(-20).reverse()
+  const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
+  return <div className="view"><Back onClick={back} title={st?.name ?? '학생'} />
+    <div className="grid2"><div className="stat"><b>{tests.length}</b>단어 시험</div><div className="stat"><b>{subs.length}</b>영작 제출</div><div className="stat"><b>{reads.length}</b>리딩</div><div className="stat"><b>{cards.filter((c) => c.box <= 5).length}</b>복습 중 단어</div></div>
+    <h3>단어</h3>
+    {tests.map((r, i) => <div key={i} style={{ padding: '5px 0', borderBottom: '1px solid var(--line)' }}><span className="mute">{fmt(r.at)}</span> · {r.setTitle} · <b className={pct(r.correct, r.total) < 60 ? 'bad' : ''}>{r.correct}/{r.total}</b></div>)}
+    {!tests.length && <div className="mute">아직 단어 시험 기록이 없습니다.</div>}
+    {cards.filter((c) => c.box <= 5).length > 0 && <div className="card"><div className="mute">복습 상자에 담긴 단어 (상자 1~5)</div>{cards.filter((c) => c.box <= 5).map((c) => <span key={c.id} className="tag" style={{ margin: '3px 4px 0 0', background: 'var(--sf)', color: 'var(--ink)', border: '1px solid var(--line)' }}>{c.en} · {c.ko.split(',')[0]} · {c.box}</span>)}</div>}
+    <h3>작문 (평가 제출)</h3>
+    {subs.map((sb) => <details key={sb.id} className="card" style={{ margin: '6px 0' }}><summary>{fmt(sb.at)} · {sb.setTitle} · <b>{sb.avg.toFixed(1)}/10</b></summary>
+      {sb.items.map((it, i) => <div key={i} className="res"><div className="mute">[{it.prompt.dir === 'ko2en' ? '한→영' : '영→한'}] {it.prompt.text}</div><div>학생: {it.answer || '(무응답)'}</div><div>교정: {it.fb.corrected}</div>{it.fb.usedGrammar && <div className="mute">사용한 문법: {it.fb.usedGrammar}</div>}{it.fb.better && <div className="mute">더 나은 표현: {it.fb.better}</div>}<div className="mute">{it.fb.score}/10 {it.fb.comment}</div></div>)}</details>)}
+    {!subs.length && <div className="mute">아직 제출한 영작이 없습니다.</div>}
+    <h3>리딩</h3>
+    {reads.map((r, i) => <div key={i} style={{ padding: '5px 0', borderBottom: '1px solid var(--line)' }}><span className="mute">{fmt(r.at)}</span> · {r.title} · <b>{r.correct}/{r.total}</b></div>)}
+    {!reads.length && <div className="mute">아직 리딩 기록이 없습니다.</div>}
+    <h3>최근 활동</h3>{acts.map((x, i) => <div key={i} className="mute" style={{ padding: '3px 0' }}>{fmt(x.at)} · {x.text}</div>)}
+    {!acts.length && <div className="mute">아직 활동이 없습니다.</div>}
+  </div>
+}
+
 export function Reports() {
   const d = useData(); const [kind, setKind] = useState<7 | 1>(7); const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null)
+  if (open) return <StudentDetail id={open} back={() => setOpen(null)} />
   const since = Date.now() - kind * DAY
   const list = d.students.filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase()))
   const avgOf = (a: { kind: string; score?: number }[], k: string) => { const s = a.filter((x) => x.kind === k && x.score != null); return s.length ? Math.round(s.reduce((t, x) => t + x.score!, 0) / s.length) : null }
   return <div className="view"><div className="grid2"><Btn pr={kind === 1} onClick={() => setKind(1)}>일간 (오늘)</Btn><Btn pr={kind === 7} onClick={() => setKind(7)}>주간 (7일)</Btn></div>
     <input id="rq" className="inp" style={{ margin: '10px 0' }} placeholder="학생 이름 검색" value={q} onChange={(e) => setQ(e.target.value)} />
     <div className="stagger">{list.map((st) => { const a = allActs(d, st.id).filter((x) => x.at >= since); const w = avgOf(a, 'write'); const sub = d.subs.filter((x) => x.studentId === st.id && x.at >= since)
-      return <div key={st.id} className="card" style={{ margin: '8px 0', cursor: 'pointer' }} onClick={() => setOpen(open === st.id ? null : st.id)}>
+      return <div key={st.id} className="card" style={{ margin: '8px 0', cursor: 'pointer' }} onClick={() => setOpen(st.id)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b>{st.name}</b><span className="mute">활동 {a.length}건</span></div>
         <div className="mute" style={{ marginTop: 4 }}>단어 시험 {avgOf(a, 'test') ?? '-'}점 · 영작 제출 {sub.length}건{w != null ? ` (평균 ${(w / 10).toFixed(1)}/10)` : ''} · 리딩 {avgOf(a, 'read') ?? '-'}%</div>
-        {open === st.id && <div className="rise" style={{ marginTop: 8 }}>{a.slice(-15).reverse().map((x, i) => <div key={i} className="mute">{fmt(x.at)} {x.text}</div>)}{!a.length && <div className="mute">이 기간의 활동이 없습니다.</div>}</div>}
+        <div className="mute" style={{ marginTop: 4 }}>눌러서 전체 기록 보기 →</div>
       </div> })}</div>
     {!d.students.length && <Empty>학생 탭에서 학생을 추가해 주세요.</Empty>}{d.students.length > 0 && !list.length && <Empty>검색 결과가 없습니다.</Empty>}</div>
 }
@@ -109,12 +135,13 @@ function ReadEdit() {
 }
 
 export function Students() {
-  const d = useData(); const [n, setN] = useState(''); const [msg, setMsg] = useState('')
+  const d = useData(); const [n, setN] = useState(''); const [msg, setMsg] = useState(''); const [open, setOpen] = useState<string | null>(null)
+  if (open) return <StudentDetail id={open} back={() => setOpen(null)} />
   const run = async (fn: () => Promise<unknown>) => { try { await fn(); await load(); setMsg('') } catch (e) { setMsg((e as Error).message) } }
   const toggle = (st: Student, f: 'wordSetIds' | 'wsetIds', id: string) => { const nv = st[f].includes(id) ? st[f].filter((z) => z !== id) : [...st[f], id]; update((x) => { x.students.find((z) => z.id === st.id)![f] = nv }); api('saveStudent', { student: { ...st, [f]: nv } }).catch((e) => setMsg(e.message)) }
   return <div className="view">
     <p className="mute">학생마다 단어장과 영작 세트를 따로 배정합니다. 학생은 아래 코드로 로그인하며, 배정된 내용만 볼 수 있습니다.</p>
-    {d.students.map((st) => <div key={st.id} className="card rise"><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><b>{st.name}</b><span><span className="tag" style={{ letterSpacing: 2, fontSize: 14 }}>{st.code}</span> <Btn sm onClick={() => confirm(`${st.name} 학생과 기록을 모두 삭제할까요?`) && run(() => api('deleteStudent', { id: st.id }))}>삭제</Btn></span></div>
+    {d.students.map((st) => <div key={st.id} className="card rise"><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><b>{st.name}</b><span><span className="tag" style={{ letterSpacing: 2, fontSize: 14 }}>{st.code}</span> <Btn sm onClick={() => setOpen(st.id)}>기록 보기</Btn> <Btn sm onClick={() => confirm(`${st.name} 학생과 기록을 모두 삭제할까요?`) && run(() => api('deleteStudent', { id: st.id }))}>삭제</Btn></span></div>
       <div className="mute" style={{ marginTop: 8 }}>단어장</div>{d.wordSets.map((w) => <label key={w.id} style={{ display: 'block' }}><input type="checkbox" checked={st.wordSetIds.includes(w.id)} onChange={() => toggle(st, 'wordSetIds', w.id)} /> {w.title}</label>)}
       {!d.wordSets.length && <span className="mute">콘텐츠 탭에서 단어장을 먼저 만들어 주세요.</span>}
       <div className="mute" style={{ marginTop: 8 }}>영작 세트</div>{d.wsets.map((w) => <label key={w.id} style={{ display: 'block' }}><input type="checkbox" checked={st.wsetIds.includes(w.id)} onChange={() => toggle(st, 'wsetIds', w.id)} /> {w.title}</label>)}</div>)}
