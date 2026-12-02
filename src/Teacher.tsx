@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { update, useData, uid, api, load, type Passage, type Prompt, type Student, type WSet } from './store'
+import { update, useData, getData, uid, api, load, type Passage, type Prompt, type Student, type WSet } from './store'
 import { DAY, dayKey, fmt, parseWords } from './logic'
 import { Btn, Empty } from './ui'
 
@@ -25,14 +25,19 @@ export function Dashboard() {
 }
 
 export function Reports() {
-  const d = useData(); const [kind, setKind] = useState<7 | 1>(7); const [sid, setSid] = useState('')
-  const since = Date.now() - kind * DAY; const a = allActs(d, sid).filter((x) => x.at >= since)
-  const avg = (k: string) => { const s = a.filter((x) => x.kind === k && x.score != null); return s.length ? Math.round(s.reduce((t, x) => t + x.score!, 0) / s.length) : null }
-  return <div className="view"><div className="grid2"><Btn pr={kind === 1} onClick={() => setKind(1)}>일간</Btn><Btn pr={kind === 7} onClick={() => setKind(7)}>주간</Btn></div>
-    <select id="rsid" className="inp" style={{ margin: '10px 0' }} value={sid} onChange={(e) => setSid(e.target.value)}><option value="">전체 학생</option>{d.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-    <div className="card rise"><b>{sid ? nameOf(d, sid) : '전체'} · {kind === 1 ? '오늘' : '최근 7일'}</b>
-      <p>활동 {a.length}건 · 단어 시험 평균 {avg('test') ?? '-'}점 · 영작 평균 {avg('write') != null ? (avg('write')! / 10).toFixed(1) : '-'}/10 · 리딩 평균 {avg('read') ?? '-'}%</p>
-      {a.slice(-12).reverse().map((x, i) => <div key={i} className="mute">{fmt(x.at)} {sid ? '' : nameOf(d, x.sid) + ' · '}{x.text}</div>)}</div></div>
+  const d = useData(); const [kind, setKind] = useState<7 | 1>(7); const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null)
+  const since = Date.now() - kind * DAY
+  const list = d.students.filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const avgOf = (a: { kind: string; score?: number }[], k: string) => { const s = a.filter((x) => x.kind === k && x.score != null); return s.length ? Math.round(s.reduce((t, x) => t + x.score!, 0) / s.length) : null }
+  return <div className="view"><div className="grid2"><Btn pr={kind === 1} onClick={() => setKind(1)}>일간 (오늘)</Btn><Btn pr={kind === 7} onClick={() => setKind(7)}>주간 (7일)</Btn></div>
+    <input id="rq" className="inp" style={{ margin: '10px 0' }} placeholder="학생 이름 검색" value={q} onChange={(e) => setQ(e.target.value)} />
+    <div className="stagger">{list.map((st) => { const a = allActs(d, st.id).filter((x) => x.at >= since); const w = avgOf(a, 'write'); const sub = d.subs.filter((x) => x.studentId === st.id && x.at >= since)
+      return <div key={st.id} className="card" style={{ margin: '8px 0', cursor: 'pointer' }} onClick={() => setOpen(open === st.id ? null : st.id)}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b>{st.name}</b><span className="mute">활동 {a.length}건</span></div>
+        <div className="mute" style={{ marginTop: 4 }}>단어 시험 {avgOf(a, 'test') ?? '-'}점 · 영작 제출 {sub.length}건{w != null ? ` (평균 ${(w / 10).toFixed(1)}/10)` : ''} · 리딩 {avgOf(a, 'read') ?? '-'}%</div>
+        {open === st.id && <div className="rise" style={{ marginTop: 8 }}>{a.slice(-15).reverse().map((x, i) => <div key={i} className="mute">{fmt(x.at)} {x.text}</div>)}{!a.length && <div className="mute">이 기간의 활동이 없습니다.</div>}</div>}
+      </div> })}</div>
+    {!d.students.length && <Empty>학생 탭에서 학생을 추가해 주세요.</Empty>}{d.students.length > 0 && !list.length && <Empty>검색 결과가 없습니다.</Empty>}</div>
 }
 
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean)
@@ -42,6 +47,26 @@ export function Content() {
     {tab === 'w' && <WordEdit />}{tab === 'e' && <WriteEdit />}{tab === 'r' && <ReadEdit />}
     <span hidden>{d.role}</span></div>
 }
+
+function StudentPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const d = useData(); const [q, setQ] = useState('')
+  const list = d.students.filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
+  return <div style={{ marginTop: 10 }}>
+    <b>배정할 학생 <span className="mute">({value.length}명 선택)</span></b>
+    {d.students.length === 0 ? <div className="mute">학생 탭에서 학생을 먼저 추가해 주세요.</div> : <>
+      <input className="inp" style={{ margin: '6px 0' }} placeholder="학생 이름 검색" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}><Btn sm onClick={() => onChange([...new Set([...value, ...list.map((s) => s.id)])])}>검색된 학생 모두 선택</Btn><Btn sm onClick={() => onChange([])}>선택 해제</Btn></div>
+      <div style={{ maxHeight: 180, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 10, padding: '4px 10px' }}>
+        {list.map((s) => <label key={s.id} style={{ display: 'block', padding: '3px 0' }}><input type="checkbox" checked={value.includes(s.id)} onChange={() => toggle(s.id)} /> {s.name}</label>)}
+        {!list.length && <span className="mute">검색 결과가 없습니다.</span>}</div></>}
+  </div>
+}
+const assign = (ids: string[], f: 'wordSetIds' | 'wsetIds', setId: string) => {
+  const d = getData()
+  ids.forEach((sid) => { const st = d.students.find((s) => s.id === sid); if (!st) return
+    const nv = [...st[f], setId]; update((x) => { x.students.find((z) => z.id === sid)![f] = nv }); api('saveStudent', { student: { ...st, [f]: nv } }).catch(() => {}) })
+}
 const shrink = (f: File) => new Promise<string>((res) => {
   const im = new Image(); const u = URL.createObjectURL(f)
   im.onload = () => { const k = Math.min(1, 240 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k)
@@ -49,7 +74,7 @@ const shrink = (f: File) => new Promise<string>((res) => {
   im.src = u
 })
 function WordEdit() {
-  const d = useData(); const [t, setT] = useState(''); const [x, setX] = useState(''); const [imgs, setImgs] = useState<Record<string, string>>({})
+  const d = useData(); const [t, setT] = useState(''); const [x, setX] = useState(''); const [imgs, setImgs] = useState<Record<string, string>>({}); const [pick, setPick] = useState<string[]>([])
   const ws = parseWords(x)
   return <div>{d.wordSets.map((s) => <div key={s.id} className="row" style={{ cursor: 'default' }}><span>{s.title} <span className="mute">{s.words.length}단어{s.words.some((w) => w.img) ? ' · 이미지' : ''}</span></span><Btn sm onClick={() => confirm('삭제할까요?') && update((y) => { y.wordSets = y.wordSets.filter((z) => z.id !== s.id) })}>삭제</Btn></div>)}
     <div className="card"><b>새 단어장</b><input className="inp" style={{ margin: '8px 0' }} placeholder="제목 (예: 민지 3주차)" value={t} onChange={(e) => setT(e.target.value)} />
@@ -58,10 +83,11 @@ function WordEdit() {
         <b style={{ flex: 1 }}>{w.en} <span className="mute">{w.ko}</span></b>
         {imgs[w.en] && <img src={imgs[w.en]} alt="" style={{ height: 36, borderRadius: 6 }} />}
         <label className="btn sm" style={{ cursor: 'pointer' }}>{imgs[w.en] ? '변경' : '이미지'}<input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const u = await shrink(f); setImgs((m) => ({ ...m, [w.en]: u })) } }} /></label></div>)}</div>}
-      <Btn pr style={{ marginTop: 8 }} disabled={!t.trim() || !ws.length} onClick={() => { update((y) => { y.wordSets.push({ id: uid(), title: t.trim(), words: ws.map((w) => ({ ...w, img: imgs[w.en] })) }) }); setT(''); setX(''); setImgs({}) }}>추가 ({ws.length}단어)</Btn></div></div>
+      <StudentPicker value={pick} onChange={setPick} />
+      <Btn pr style={{ marginTop: 8 }} disabled={!t.trim() || !ws.length} onClick={() => { const id = uid(); update((y) => { y.wordSets.push({ id, title: t.trim(), words: ws.map((w) => ({ ...w, img: imgs[w.en] })) }) }); assign(pick, 'wordSetIds', id); setT(''); setX(''); setImgs({}); setPick([]) }}>추가 ({ws.length}단어{pick.length ? ` · ${pick.length}명 배정` : ''})</Btn></div></div>
 }
 function WriteEdit() {
-  const d = useData(); const [t, setT] = useState(''); const [g, setG] = useState(''); const [ko, setKo] = useState(''); const [en, setEn] = useState('')
+  const d = useData(); const [t, setT] = useState(''); const [g, setG] = useState(''); const [ko, setKo] = useState(''); const [en, setEn] = useState(''); const [pick, setPick] = useState<string[]>([])
   const mk = (txt: string, dir: 'ko2en' | 'en2ko'): Prompt[] => lines(txt).map((l) => { const [a, b] = l.split('|').map((z) => z.trim()); return { id: uid(), dir, text: a, models: (b ?? '').split(';').map((z) => z.trim()).filter(Boolean) } })
   const all = () => [...mk(ko, 'ko2en'), ...mk(en, 'en2ko')]
   return <div>{d.wsets.map((s: WSet) => <div key={s.id} className="row" style={{ cursor: 'default' }}><span>{s.title} <span className="mute">한→영 {s.prompts.filter((p) => p.dir === 'ko2en').length} · 영→한 {s.prompts.filter((p) => p.dir === 'en2ko').length}</span></span><Btn sm onClick={() => confirm('삭제할까요?') && update((y) => { y.wsets = y.wsets.filter((z) => z.id !== s.id) })}>삭제</Btn></div>)}
@@ -70,7 +96,8 @@ function WriteEdit() {
       <textarea className="inp" rows={4} placeholder={'한 줄에 한 문장: 한국어 문장 | 모범 답안 (여러 개는 ; 로 구분)\n나는 책을 읽는다. | I read a book.'} value={ko} onChange={(e) => setKo(e.target.value)} />
       <div style={{ marginTop: 10 }}><b>영어 → 한국어 (학생이 한국어로 씁니다)</b></div>
       <textarea className="inp" rows={4} placeholder={'한 줄에 한 문장: 영어 문장 | 모범 답안\nShe reads a book. | 그녀는 책을 읽는다.'} value={en} onChange={(e) => setEn(e.target.value)} />
-      <Btn pr style={{ marginTop: 8 }} disabled={!t.trim() || !all().length} onClick={() => { update((y) => { y.wsets.push({ id: uid(), title: t.trim(), grammar: g.trim(), prompts: all() }) }); setT(''); setG(''); setKo(''); setEn('') }}>추가 (한→영 {mk(ko, 'ko2en').length} · 영→한 {mk(en, 'en2ko').length})</Btn></div></div>
+      <StudentPicker value={pick} onChange={setPick} />
+      <Btn pr style={{ marginTop: 8 }} disabled={!t.trim() || !all().length} onClick={() => { const id = uid(); update((y) => { y.wsets.push({ id, title: t.trim(), grammar: g.trim(), prompts: all() }) }); assign(pick, 'wsetIds', id); setT(''); setG(''); setKo(''); setEn(''); setPick([]) }}>추가 (한→영 {mk(ko, 'ko2en').length} · 영→한 {mk(en, 'en2ko').length}{pick.length ? ` · ${pick.length}명 배정` : ''})</Btn></div></div>
 }
 function ReadEdit() {
   const d = useData(); const [t, setT] = useState(''); const [tx, setTx] = useState(''); const [q, setQ] = useState('')
