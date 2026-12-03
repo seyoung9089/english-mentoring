@@ -12,7 +12,7 @@ export function Writings() {
   </div>
 }
 
-function WritePage({ s, back }: { s: WSet; back: () => void }) {
+export function WritePage({ s, back }: { s: WSet; back: () => void }) {
   const d = useData(); const prev = d.subs.filter((x) => x.setId === s.id).at(-1)
   const [a, setA] = useState<Record<string, string>>(() => (prev ? Object.fromEntries(prev.items.map((it) => [it.prompt.id, it.answer])) : {}))
   const [fb, setFb] = useState<Record<string, Fb> | null>(() => (prev ? Object.fromEntries(prev.items.map((it) => [it.prompt.id, it.fb])) : null))

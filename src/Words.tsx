@@ -29,12 +29,12 @@ function SetHome({ s, back }: { s: WordSet; back: () => void }) {
     <div className="card">{s.words.map((w) => <div key={w.id} style={{ display: 'flex', justifyContent: 'space-between' }}><b>{w.en}</b><span className="mute">{w.ko}</span></div>)}</div></div>
 }
 
-function Flash({ s, done }: { s: WordSet; done: () => void }) {
+export function Flash({ s, done }: { s: WordSet; done: () => void }) {
   const [deck, setDeck] = useState(() => shuffle(s.words)); const [i, setI] = useState(0)
   const [v, setV] = useState(''); const [shown, setShown] = useState(false)
   const [total] = useState(s.words.length); const rated = useRef(new Set<string>())
   const ref = useRef<HTMLInputElement>(null)
-  if (i >= deck.length) return <div className="view center"><div className="big">완료</div><p className="mute">{s.words.length}단어를 모두 확인했습니다.</p><Btn pr onClick={() => { update((x) => logAct(x, { kind: 'flash', text: `${s.title} 암기 완료` })); done() }}>마치기</Btn></div>
+  if (i >= deck.length) return <div className="view center"><div className="big">완료</div><p className="mute">{s.words.length}단어를 모두 확인했습니다.</p><Btn pr onClick={() => { update((x) => logAct(x, { kind: 'flash', text: `${s.title} 암기 완료` })); done() }}>단어 시험 보러 가기</Btn></div>
   const w = deck[i]; const ok = checkKo(v, w.ko)
   const next = (know: boolean) => {
     if (!know) { update((x) => addCard(x.cards, w)); setDeck([...deck, w]) }
@@ -53,7 +53,7 @@ function Flash({ s, done }: { s: WordSet; done: () => void }) {
   </div>
 }
 
-function Test({ s, done }: { s: WordSet; done: () => void }) {
+export function Test({ s, done }: { s: WordSet; done: () => void }) {
   const words = useMemo(() => shuffle(s.words).slice(0, 30), [s])
   const [a, setA] = useState<Record<string, string>>({}); const [res, setRes] = useState<boolean | null>(null)
   const [r, setR] = useState<Record<string, boolean>>({})

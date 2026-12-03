@@ -7,8 +7,9 @@ export const Back = ({ onClick, title }: { onClick: () => void; title: string })
 export const Empty = ({ children }: { children: ReactNode }) => <div className="card center mute">{children}</div>
 
 export type CardItem = { key: string; title: string; sub: string; onEnter: () => void }
+let lastIdx = 0
 export function Carousel({ items }: { items: CardItem[] }) {
-  const [i, setI] = useState(0); const [x0, setX0] = useState<number | null>(null)
+  const [i, setI0] = useState(lastIdx); const setI = (v: number) => { lastIdx = v; setI0(v) }; const [x0, setX0] = useState<number | null>(null)
   const n = items.length; const k = Math.min(i, Math.max(0, n - 1)); const it = items[k]
   const go = (d: number) => setI((k + d + n) % n)
   useEffect(() => {

@@ -8,7 +8,7 @@ export function Readings() {
   return <div className="view stagger">{d.passages.map((p) => <div key={p.id} className="row" onClick={() => setSel(p)}><span>{p.title}</span><span className="mute">{p.questions.length}문제</span></div>)}
     {!d.passages.length && <Empty>리딩 지문이 아직 없습니다.</Empty>}</div>
 }
-function Read({ p, back }: { p: Passage; back: () => void }) {
+export function Read({ p, back }: { p: Passage; back: () => void }) {
   const [a, setA] = useState<Record<number, number>>({}); const [done, setDone] = useState(false)
   const n = p.questions.filter((q, i) => a[i] === q.answer).length
   const submit = () => { setDone(true); update((x) => { x.reads.push({ at: Date.now(), title: p.title, total: p.questions.length, correct: n }); logAct(x, { kind: 'read', text: `${p.title} 리딩 ${n}/${p.questions.length}`, score: Math.round((n / Math.max(1, p.questions.length)) * 100) }) }) }
