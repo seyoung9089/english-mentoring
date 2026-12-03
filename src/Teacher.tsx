@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { update, useData, getData, uid, api, load, type Passage, type Prompt, type Student, type WSet } from './store'
 import { DAY, dayKey, fmt, parseWords } from './logic'
-import { Back, Btn, Empty } from './ui'
+import { Back, Btn, Carousel, Empty } from './ui'
 
 const nameOf = (d: ReturnType<typeof useData>, id?: string) => d.students.find((s) => s.id === id)?.name ?? '(삭제된 학생)'
 const allActs = (d: ReturnType<typeof useData>, sid = '') => Object.entries(d.allProg).filter(([id]) => !sid || id === sid).flatMap(([id, p]) => (p.acts ?? []).map((x) => ({ ...x, sid: id }))).sort((x, y) => x.at - y.at)
@@ -148,4 +148,11 @@ export function Students() {
     <div className="card"><input id="sname" className="inp" placeholder="학생 이름" value={n} onChange={(e) => setN(e.target.value)} /><Btn pr style={{ marginTop: 8 }} disabled={!n.trim()} onClick={() => run(async () => { await api('saveStudent', { student: { name: n.trim(), wordSetIds: [], wsetIds: [] } }); setN('') })}>학생 추가</Btn></div>
     {!d.hasHook && <p className="bad">설정에서 Google Chat 웹훅 주소를 등록하면 학생 제출이 알림으로 옵니다.</p>}
     {msg && <p className="bad">{msg}</p>}</div>
+}
+
+export function TeacherHome() {
+  const d = useData(); const [open, setOpen] = useState<string | null>(null)
+  if (open) return <StudentDetail id={open} back={() => setOpen(null)} />
+  if (!d.students.length) return <Empty>학생 탭에서 학생을 추가하면 수업 카드가 여기에 나타납니다.</Empty>
+  return <Carousel items={d.students.map((s) => ({ key: s.id, title: '영어 멘토링', sub: s.name, onEnter: () => setOpen(s.id) }))} />
 }
