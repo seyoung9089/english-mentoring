@@ -33,7 +33,10 @@ export function Flash({ s, done }: { s: WordSet; done: () => void }) {
   const [deck, setDeck] = useState(() => shuffle(s.words)); const [i, setI] = useState(0)
   const [v, setV] = useState(''); const [shown, setShown] = useState(false)
   const [total] = useState(s.words.length); const rated = useRef(new Set<string>())
-  const ref = useRef<HTMLInputElement>(null)
+  const ref = useRef<HTMLInputElement>(null); const [list, setList] = useState(false)
+  if (list) return <div className="view"><div className="mute center" style={{ marginBottom: 8 }}>{s.title} · 전체 {s.words.length}단어</div>
+    <div className="card" style={{ padding: '6px 18px' }}>{s.words.map((w) => <div key={w.id} style={{ display: 'flex', gap: 12, alignItems: 'baseline', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--line)' }}><b style={{ flex: '0 0 40%', wordBreak: 'break-word' }}>{w.en}</b><span style={{ flex: 1, textAlign: 'right' }}>{w.ko}</span></div>)}</div>
+    <Btn pr style={{ width: '100%' }} onClick={() => setList(false)}>외우던 화면으로 돌아가기</Btn></div>
   if (i >= deck.length) return <div className="view center"><div className="big">완료</div><p className="mute">{s.words.length}단어를 모두 확인했습니다.</p><Btn pr onClick={() => { update((x) => logAct(x, { kind: 'flash', text: `${s.title} 암기 완료` })); done() }}>단어 시험 보러 가기</Btn></div>
   const w = deck[i]; const ok = checkKo(v, w.ko)
   const next = (know: boolean) => {
@@ -50,6 +53,7 @@ export function Flash({ s, done }: { s: WordSet; done: () => void }) {
     </div>
     {!shown ? <div className="grid2"><Btn onClick={() => setShown(true)}>뜻 보기</Btn><Btn pr disabled={!v.trim()} onClick={() => setShown(true)}>확인</Btn></div>
       : <div className="grid2"><Btn onClick={() => next(false)}>몰라요</Btn><Btn pr onClick={() => next(true)}>알아요</Btn></div>}
+    <div className="center" style={{ marginTop: 14 }}><button className="mute" style={{ background: 'none', border: 0, textDecoration: 'underline', cursor: 'pointer', fontSize: 13 }} onClick={() => setList(true)}>전체 단어 리스트</button></div>
   </div>
 }
 
